@@ -1,13 +1,9 @@
 import { generateUUID } from "../utils/generateUUID";
 import { BattleMech, IBattleMechExport } from "./battlemech";
+import { IGroupExportBase } from "../types/force-types";
 
-export interface ICBTGroupExport {
-	name: string;
+export interface ICBTGroupExport extends IGroupExportBase {
 	units: IBattleMechExport[];
-	uuid: string;
-	lastUpdated: Date;
-	location?: string;
-	groupLabel: string;
 }
 
 export class BattleMechGroup {

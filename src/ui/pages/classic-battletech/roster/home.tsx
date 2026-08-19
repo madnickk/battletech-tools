@@ -9,7 +9,6 @@ import { IAppGlobals } from '../../../app-router';
 import InputField from '../../../components/form_elements/input_field';
 import TextSection from '../../../components/text-section';
 import UIPage from '../../../components/ui-page';
-import './home.scss';
 import BattleMechTableGroup from './_tableGroup';
 
 export default class BattleMechRosterHome extends React.Component<IHomeProps, IHomeState> {

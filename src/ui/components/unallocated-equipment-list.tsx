@@ -1,8 +1,6 @@
 import React from 'react';
 import { ICriticalSlot } from '../../classes/battlemech';
 import { IAppGlobals } from '../app-router';
-import './critical-assignment-container.scss';
-import './unallocated-equipment-list.scss';
 
 export default class UnallocatedEquipmentList extends React.Component<IUnallocatedEquipmentListProps, IUnallocatedEquipmentListState> {
 

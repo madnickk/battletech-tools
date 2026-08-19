@@ -1,6 +1,5 @@
 import React from 'react';
 import { IAppGlobals } from '../app-router';
-import './about.scss';
 import UIPage from '../components/ui-page';
 import TextSection from '../components/text-section';
 let pjson = require('../../../package.json');

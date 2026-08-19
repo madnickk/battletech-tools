@@ -2,16 +2,10 @@ import { formationBonuses } from '../data/formation-bonuses';
 import { generateUUID } from '../utils/generateUUID';
 import AlphaStrikeGroup, { IASGroupExport } from './alpha-strike-group';
 import { AlphaStrikeUnit } from './alpha-strike-unit';
+import { IForceExportBase } from '../types/force-types';
 
-export interface IASForceExport {
+export interface IASForceExport extends IForceExportBase {
     groups: IASGroupExport[];
-	uuid: string;
-	lastUpdated: Date;
-    customName?: string;
-
-    turn: number;
-    phase: number;
-
 }
 
 export default class AlphaStrikeForce {

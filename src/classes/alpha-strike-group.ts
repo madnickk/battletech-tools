@@ -1,16 +1,12 @@
 import { formationBonuses, IFormationBonus } from '../data/formation-bonuses';
 import { generateUUID } from '../utils/generateUUID';
 import { AlphaStrikeUnit, IAlphaStrikeUnitExport, IASMULUnit } from './alpha-strike-unit';
+import { IGroupExportBase } from '../types/force-types';
 
-export interface IASGroupExport {
-	name: string;
+export interface IASGroupExport extends IGroupExportBase {
 	units?: IASMULUnit[];
 	members: IAlphaStrikeUnitExport[]
-	uuid: string;
-	lastUpdated: Date;
-	location?: string;
 	formationBonus:string;
-	groupLabel: string;
 	customName?: string;
 }
 

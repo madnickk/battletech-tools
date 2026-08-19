@@ -9,7 +9,6 @@ import { IAppGlobals } from '../app-router';
 import SanitizedHTML from '../components/sanitized-html';
 import StandardModal from '../components/standard-modal';
 import UIPage from '../components/ui-page';
-import './ssw-sanity-check.scss';
 
 
 export default class SSWSanityCheck extends React.Component<ISSWSanityCheckProps, ISSWSanityCheckState> {

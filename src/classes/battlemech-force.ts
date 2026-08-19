@@ -1,16 +1,11 @@
 import { generateUUID } from "../utils/generateUUID";
 import { BattleMech } from "./battlemech";
 import { BattleMechGroup, ICBTGroupExport } from "./battlemech-group";
+import { IForceExportBase } from "../types/force-types";
 
-export interface ICBTForceExport {
+export interface ICBTForceExport extends IForceExportBase {
     groups: ICBTGroupExport[];
-	uuid: string;
-	lastUpdated: Date;
-    customName?: string;
-
     heatApplied: boolean;
-    turn: number;
-    phase: number;
     hideHelp: boolean;
 }
 

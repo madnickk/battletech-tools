@@ -7,7 +7,6 @@ import InputNumeric from '../../../components/form_elements/input_numeric';
 import SanitizedHTML from '../../../components/sanitized-html';
 import AlphaStrikeUnitSVG from '../../../components/svg/alpha-strike-unit-svg';
 import UIPage from '../../../components/ui-page';
-import './home.scss';
 
 export default class AlphaStrikeUnitCreatorHome extends React.Component<IHomeProps, IHomeState> {
 

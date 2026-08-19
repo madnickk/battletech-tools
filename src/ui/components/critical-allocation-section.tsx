@@ -1,8 +1,6 @@
 import React from 'react';
 import { BattleMech, ICriticalSlot } from '../../classes/battlemech';
 import { IAppGlobals } from '../app-router';
-import './critical-allocation-section.scss';
-import './critical-assignment-container.scss';
 
 export default class CriticalAllocationSection extends React.Component<ICriticalAllocationSectionProps, ICriticalAllocationSectionState> {
 
