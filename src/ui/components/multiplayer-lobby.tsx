@@ -2,6 +2,8 @@ import React from "react";
 import AlphaStrikeForce from "../../classes/alpha-strike-force";
 import { IAppGlobals } from "../app-router";
 import MultiplayerManager, { EMultiplayerStatus, IMultiplayerLance } from "../classes/multiplayer-manager";
+import { getLanceDisplayName, copyToClipboard } from "../../utils/multiplayer-helpers";
+import { buildASLanceFromForce, buildCBTLanceFromForce, buildASLanceFromFavorite, buildCBTLanceFromFavorite } from "../../utils/lance-factory";
 
 export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyProps, IMultiplayerLobbyState> {
 
@@ -19,7 +21,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
             selectedLances.push({
                 cbtForce: null,
                 asForce: force.export(),
-                name: force.customName || MultiplayerLobby._getForceDefaultName(force),
+                name: getLanceDisplayName(force.export()),
             });
         }
 
@@ -68,11 +70,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
     handleAddCurrentAS = (): void => {
         const force = this.props.appGlobals.currentASForce;
         if (force) {
-            const lance: IMultiplayerLance = {
-                cbtForce: null,
-                asForce: force.export(),
-                name: force.customName || MultiplayerLobby._getForceDefaultName(force),
-            };
+            const lance = buildASLanceFromForce(force);
             this.setState({ selectedLances: [...this.state.selectedLances, lance] });
         }
     }
@@ -80,11 +78,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
     handleAddCurrentCBT = (): void => {
         const force = this.props.appGlobals.currentCBTForce;
         if (force) {
-            const lance: IMultiplayerLance = {
-                cbtForce: force.export(),
-                asForce: null,
-                name: force.customName || "Classic BattleTech Force",
-            };
+            const lance = buildCBTLanceFromForce(force);
             this.setState({ selectedLances: [...this.state.selectedLances, lance] });
         }
     }
@@ -92,11 +86,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
     handleAddFavoriteAS = (index: number): void => {
         const group = this.props.appGlobals.favoriteASGroups[index];
         if (group) {
-            const lance: IMultiplayerLance = {
-                cbtForce: null,
-                asForce: { groups: [group.export()], uuid: group.uuid, lastUpdated: new Date(), turn: 1, phase: 0 },
-                name: group.customName || group.getName(index),
-            };
+            const lance = buildASLanceFromFavorite(group, index);
             this.setState({ selectedLances: [...this.state.selectedLances, lance] });
         }
     }
@@ -104,11 +94,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
     handleAddFavoriteCBT = (index: number): void => {
         const group = this.props.appGlobals.favoriteCBTGroups[index];
         if (group) {
-            const lance: IMultiplayerLance = {
-                cbtForce: { groups: [group.export()], uuid: group.uuid, lastUpdated: new Date(), heatApplied: false, turn: 1, phase: 0, hideHelp: false },
-                asForce: null,
-                name: group.customName || group.getName(index),
-            };
+            const lance = buildCBTLanceFromFavorite(group, index);
             this.setState({ selectedLances: [...this.state.selectedLances, lance] });
         }
     }
@@ -121,7 +107,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
 
     handleCopyRoomCode = (): void => {
         if (this.props.manager?.roomCode) {
-            navigator.clipboard.writeText(this.props.manager.roomCode).then(() => {
+            copyToClipboard(this.props.manager.roomCode).then(() => {
                 this.setState({ copied: true });
                 setTimeout(() => this.setState({ copied: false }), 2000);
             });
@@ -131,22 +117,6 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
     handleNewLobby = (): void => {
         this.props.onDisconnect();
         this.setState({ mode: "choose", error: "" });
-    }
-
-    private static _getForceDefaultName(force: any): string {
-        let unitCount = 0;
-        if (force.groups) {
-            for (const group of force.groups) {
-                unitCount += group.members ? group.members.length : 0;
-            }
-        }
-        return unitCount > 0 ? `${unitCount} Units` : "Alpha Strike Force";
-    }
-
-    private _getForceDisplayName(force: any): string {
-        const name = force.customName || MultiplayerLobby._getForceDefaultName(force);
-        const points = force.getTotalPoints ? force.getTotalPoints() : 0;
-        return points > 0 ? `${name} (${points} pts)` : name;
     }
 
     render = (): JSX.Element => {
@@ -368,15 +338,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
                                         }
                                     }
                                     
-                                    // Hole den Lance-Namen: zuerst force.customName, dann den ersten Gruppennamen, dann den Default-Namen
-                                    let lanceName = lance.asForce?.customName;
-                                    if (!lanceName && lance.asForce?.groups && lance.asForce.groups.length > 0) {
-                                        const firstGroup = lance.asForce.groups[0];
-                                        lanceName = firstGroup.name || firstGroup.groupLabel || lance.name;
-                                    }
-                                    if (!lanceName) {
-                                        lanceName = lance.name;
-                                    }
+                                    const lanceName = getLanceDisplayName(lance.asForce, lance.name);
                                     
                                     return (
                                         <div key={idx} className="selected-lance-item d-flex align-items-center justify-content-between p-2 mt-1 mb-2 border rounded">

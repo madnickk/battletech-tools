@@ -68,6 +68,25 @@ export default class AlphaStrikeForce {
 		this.membersLabel = " (" + this.activeMembers + "/" + totalMembers + ")";
     }
 
+    /**
+     * Berechnet die aktiven und gesamten Punkte der Force.
+     * Aktive Punkte = Summe der currentPoints aller nicht-wrecked Units.
+     * Gesamte Punkte = Summe der currentPoints aller Units.
+     */
+    public getActivePoints(): { active: number; total: number } {
+        let active = 0;
+        let total = 0;
+        for (const group of this.groups) {
+            for (const unit of group.members) {
+                total += unit.currentPoints;
+                if (!unit.isWrecked()) {
+                    active += unit.currentPoints;
+                }
+            }
+        }
+        return { active, total };
+    }
+
     public addToGroup(
         mulUnit: AlphaStrikeUnit,
         groupIndex: number = 0

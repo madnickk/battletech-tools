@@ -8,6 +8,7 @@ import StandardModal from "./standard-modal";
 import { IASSpecialAbility, getSpecialAbilityTypeName } from "../../data/alpha-strike-special-abilities";
 import { IASPilotAbility } from "../../data/alpha-strike-pilot-abilities";
 import { saveCurrentASForce } from "../../dataSaves";
+import { getLanceDisplayName, makeLanceKey } from "../../utils/multiplayer-helpers";
 
 export default class MultiplayerPlayerCards extends React.Component<IMultiplayerPlayerCardsProps, IMultiplayerPlayerCardsState> {
 
@@ -60,7 +61,7 @@ export default class MultiplayerPlayerCards extends React.Component<IMultiplayer
             const { player } = this.props;
             player.lances.forEach((lance, lanceIdx) => {
                 if (lance.asForce && lance.asForce.uuid === exportData.uuid) {
-                    this._localForceExports.set(`${player.peerId}-${lanceIdx}`, exportData);
+                    this._localForceExports.set(makeLanceKey(player.peerId, lanceIdx), exportData);
                 }
             });
             const cbtForce = this.props.appGlobals.currentCBTForce?.export() || null;
@@ -195,7 +196,7 @@ export default class MultiplayerPlayerCards extends React.Component<IMultiplayer
                                     // Reset alle Lanzen des Spielers
                                     player.lances.forEach((lance, lanceIdx) => {
                                         if (lance.asForce) {
-                                            const lanceKey = `${player.peerId}-${lanceIdx}`;
+                                            const lanceKey = makeLanceKey(player.peerId, lanceIdx);
                                             const force = this._getForce(lanceKey, lance.asForce, true);
                                             this._handleReset(force);
                                         }
@@ -217,32 +218,15 @@ export default class MultiplayerPlayerCards extends React.Component<IMultiplayer
                             <p className="lance-info"><em>Noch keine Lanzen gesendet.</em></p>
                         ) : (
                             player.lances.map((lance, lanceIdx) => {
-                                const lanceKey = `${player.peerId}-${lanceIdx}`;
+                                const lanceKey = makeLanceKey(player.peerId, lanceIdx);
                                 const asForceExport = lance.asForce;
                                 if (!asForceExport) return null;
 
                                 const force = this._getForce(lanceKey, asForceExport, isLocalPlayer);
 
-                                let activePoints = 0;
-                                let totalPoints = 0;
-                                for (const group of force.groups) {
-                                    for (const unit of group.members) {
-                                        totalPoints += unit.currentPoints;
-                                        if (!unit.isWrecked()) {
-                                            activePoints += unit.currentPoints;
-                                        }
-                                    }
-                                }
+                                const { active: activePoints, total: totalPoints } = force.getActivePoints();
 
-                                // Hole den Lance-Namen: zuerst force.customName, dann den ersten Gruppennamen, dann den Default-Namen
-                                let lanceName = lance.asForce?.customName;
-                                if (!lanceName && lance.asForce?.groups && lance.asForce.groups.length > 0) {
-                                    const firstGroup = lance.asForce.groups[0];
-                                    lanceName = firstGroup.name || firstGroup.groupLabel || lance.name;
-                                }
-                                if (!lanceName) {
-                                    lanceName = lance.name;
-                                }
+                                const lanceName = getLanceDisplayName(lance.asForce, lance.name);
 
                                 return (
                                     <fieldset key={lanceIdx} className="fieldset">

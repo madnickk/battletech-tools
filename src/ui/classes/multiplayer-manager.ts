@@ -1,6 +1,7 @@
 import Peer, { DataConnection } from "peerjs";
 import { ICBTForceExport } from "../../classes/battlemech-force";
 import { IASForceExport } from "../../classes/alpha-strike-force";
+import { getLanceDisplayName } from "../../utils/multiplayer-helpers";
 
 // --- Singleton for persistent connection across navigation ---
 let _globalManager: MultiplayerManager | null = null;
@@ -221,15 +222,7 @@ export default class MultiplayerManager {
     }
 
     updateMyForce(cbtForce: ICBTForceExport | null, asForce: IASForceExport | null): void {
-        // Hole den Lance-Namen: zuerst force.customName, dann den ersten Gruppennamen, dann den Default-Namen
-        let asCustomName = asForce?.customName;
-        if (!asCustomName && asForce?.groups && asForce.groups.length > 0) {
-            const firstGroup = asForce.groups[0];
-            asCustomName = firstGroup.name || firstGroup.groupLabel || "Aktuelle Lanze";
-        }
-        if (!asCustomName) {
-            asCustomName = "Aktuelle Lanze";
-        }
+        const asCustomName = getLanceDisplayName(asForce);
         
         if (this._role === EMultiplayerRole.host) {
             const idx = this._players.findIndex(p => p.isGM);
@@ -254,15 +247,7 @@ export default class MultiplayerManager {
     // --- Auto-Sync Play State (debounced) ---
 
     sendPlayStateUpdate(cbtForce: ICBTForceExport | null, asForce: IASForceExport | null): void {
-        // Hole den Lance-Namen: zuerst force.customName, dann den ersten Gruppennamen, dann den Default-Namen
-        let asCustomName = asForce?.customName;
-        if (!asCustomName && asForce?.groups && asForce.groups.length > 0) {
-            const firstGroup = asForce.groups[0];
-            asCustomName = firstGroup.name || firstGroup.groupLabel || "Aktuelle Lanze";
-        }
-        if (!asCustomName) {
-            asCustomName = "Aktuelle Lanze";
-        }
+        const asCustomName = getLanceDisplayName(asForce);
         
         if (this._role === EMultiplayerRole.host) {
             const idx = this._players.findIndex(p => p.peerId === this._localPeerId);

@@ -8,6 +8,7 @@ import MultiplayerPlayerCards from "../components/multiplayer-player-cards";
 import MultiplayerStatus from "../components/multiplayer-status";
 import StandardModal from "../components/standard-modal";
 import UIPage from "../components/ui-page";
+import { sortPlayersLocalFirst, copyToClipboard } from "../../utils/multiplayer-helpers";
 
 export default class Multiplayer extends React.Component<IMultiplayerProps, IMultiplayerState> {
 
@@ -130,7 +131,7 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
 
     handleCopyRoomCode = (): void => {
         if (this.state.roomCode) {
-            navigator.clipboard.writeText(this.state.roomCode);
+            copyToClipboard(this.state.roomCode);
             this.setState({ copyMessage: "Code kopiert!" });
             setTimeout(() => this.setState({ copyMessage: "" }), 2000);
         }
@@ -311,13 +312,7 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
                         />
 
                         {/* Game board — all players' cards (local player first) */}
-                        {[...this.state.players].sort((a, b) => {
-                            const aIsLocal = a.peerId === this._manager?.localPeerId;
-                            const bIsLocal = b.peerId === this._manager?.localPeerId;
-                            if (aIsLocal && !bIsLocal) return -1;
-                            if (!aIsLocal && bIsLocal) return 1;
-                            return 0;
-                        }).map((player) => (
+                        {sortPlayersLocalFirst(this.state.players, this._manager?.localPeerId || "").map((player) => (
                             <MultiplayerPlayerCards
                                 key={player.peerId}
                                 player={player}
