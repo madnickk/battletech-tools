@@ -112,6 +112,13 @@ export default class MultiplayerManager {
             port: 443,
             path: '/',
             secure: true,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
         });
 
         this._peer.on("open", (id) => {
@@ -131,6 +138,9 @@ export default class MultiplayerManager {
         });
 
         this._peer.on("connection", (conn) => {
+            conn.on("iceStateChanged", () => {
+                console.log("Host ICE connection state changed");
+            });
             this._handleHostConnection(conn);
         });
 
@@ -160,12 +170,23 @@ export default class MultiplayerManager {
             port: 443,
             path: '/',
             secure: true,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
         });
 
         this._peer.on("open", () => {
             this._localPeerId = this._peer!.id;
             const hostPeerId = "btt-" + roomCode;
             const conn = this._peer!.connect(hostPeerId, { reliable: true });
+
+            conn.on("iceStateChanged", () => {
+                console.log("Client ICE connection state changed");
+            });
 
             conn.on("open", () => {
                 this._hostConnection = conn;
