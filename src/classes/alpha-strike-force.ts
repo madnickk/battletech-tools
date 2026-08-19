@@ -54,16 +54,18 @@ export default class AlphaStrikeForce {
 	public getActiveMembers() {
 		this.activeMembers = 0;
         this.forcePoints = 0;
+        let totalMembers = 0;
         for( var memCountGroup = 0; memCountGroup < this.groups.length; memCountGroup++ ) {
-            for( var memCount = 0; memCount < this.groups.length; memCount++ ) {
+            for( var memCount = 0; memCount < this.groups[memCountGroup].members.length; memCount++ ) {
                 this.groups[memCountGroup].members[memCount].calcCurrentValues();
                 if( this.groups[memCountGroup].members[memCount].active )
                     this.activeMembers++;
                 this.forcePoints += this.groups[memCountGroup].members[memCount].currentPoints / 1;
+                totalMembers++;
             }
         }
 
-		this.membersLabel = " (" + this.activeMembers + "/" + this.groups.length + ")";
+		this.membersLabel = " (" + this.activeMembers + "/" + totalMembers + ")";
     }
 
     public addToGroup(

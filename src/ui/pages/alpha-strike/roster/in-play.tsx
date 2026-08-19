@@ -299,21 +299,6 @@ export default class AlphaStrikeRosterInPlay extends React.Component<IInPlayProp
                     </button>
 ) : null}
 
-{this.state.showRules ? (
-<StandardModal
-  title="Alpha Strike Quickstart Rules"
-  show={true}
-  onClose={this._closeRules}
->
-  <div className="text-center mb-3">
-    <em>Alpha Strike: Commander's Edition</em>
-  </div>
-  <p><strong>In Progress:</strong> Quickstart Rules and tables will be added here.</p>
-  <p>Bitte kopiere den Text der Tabellen als Nachricht, um sie einzufügen.</p>
-</StandardModal>
-) : null}
-
-
                   {group.getName(groupIndex + 1)}
                 </h2>
                 <div className="section-content">

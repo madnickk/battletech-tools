@@ -673,7 +673,7 @@ body {
     &:disabled {
       background-color: #222;
       border-color: #000;
-      color: 0;
+      color: $disabledTextColor;
     }
 
   }
@@ -717,7 +717,7 @@ body {
     &:disabled {
       background-color: #222;
       border-color: #000;
-      color: 0;
+      color: $disabledTextColor;
     }
   }
   .btn-phase-active {
@@ -747,7 +747,7 @@ body {
     &:disabled {
       background-color: #224;
       border-color: #004;
-      color: 0;
+      color: $disabledTextColor;
     }
   }
   .no-margins {

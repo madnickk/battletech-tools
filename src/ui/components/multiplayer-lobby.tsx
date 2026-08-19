@@ -378,15 +378,6 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
                                         lanceName = lance.name;
                                     }
                                     
-                                    console.log('[Lobby] Lance Debug:', {
-                                        lanceName,
-                                        forceCustomName: lance.asForce?.customName,
-                                        groupName: lance.asForce?.groups?.[0]?.name,
-                                        groupLabel: lance.asForce?.groups?.[0]?.groupLabel,
-                                        name: lance.name,
-                                        asForce: lance.asForce ? 'exists' : 'null',
-                                    });
-                                    
                                     return (
                                         <div key={idx} className="selected-lance-item d-flex align-items-center justify-content-between p-2 mt-1 mb-2 border rounded">
                                             <span>

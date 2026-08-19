@@ -210,9 +210,7 @@ export class BattleMechForce {
         let returnValue: number = 0;
 
         for( let group of this.groups ) {
-            for( let unit of group.members ) {
-                returnValue += unit.getPilotAdjustedBattleValue();
-            }
+            returnValue += group.getTotalBV2();
         }
 
         return returnValue;
@@ -252,15 +250,5 @@ export class BattleMechForce {
 
     public getTotalGroups(): number {
         return this.groups.length;
-    }
-
-    public getTotaBV2(): number {
-        let rv = 0;
-
-        for( let group of this.groups ) {
-            rv += group.getTotaBV2();
-        }
-
-        return rv;
     }
 }

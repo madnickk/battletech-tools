@@ -58,7 +58,7 @@ export class BattleMechGroup {
 		this.lastUpdated = new Date();
 	}
 
-	public getTotaBV2(): number {
+	public getTotalBV2(): number {
         let rv = 0;
 
         for( let unit of this.members ) {

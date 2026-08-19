@@ -476,7 +476,7 @@ export default class MultiplayerManager {
 
 // --- Message Protocol ---
 
-interface IMultiplayerMessage {
+export interface IMultiplayerMessage {
     type: "join" | "lance-update" | "add-lance" | "remove-lance" | "game-state" | "leave" | "play-state-update";
     name?: string;
     lances?: IMultiplayerLance[];

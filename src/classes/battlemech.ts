@@ -52,7 +52,7 @@ interface IMechCriticals {
     [location: string]: ICriticalSlot[];
 }
 
-interface IArmorAllocation {
+export interface IArmorAllocation {
     head: number;
     centerTorso: number;
     rightTorso: number;
@@ -78,7 +78,7 @@ export interface ICriticalHits {
 }
 
 
-interface IBMEquipmentExport {
+export interface IBMEquipmentExport {
     tag: string;
     loc: string | undefined;
     allocationIndex: number;

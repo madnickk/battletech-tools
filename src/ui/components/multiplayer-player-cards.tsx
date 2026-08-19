@@ -244,15 +244,6 @@ export default class MultiplayerPlayerCards extends React.Component<IMultiplayer
                                     lanceName = lance.name;
                                 }
 
-                                console.log('[PlayerCards] Lance Debug:', {
-                                    lanceName,
-                                    forceCustomName: lance.asForce?.customName,
-                                    groupName: lance.asForce?.groups?.[0]?.name,
-                                    groupLabel: lance.asForce?.groups?.[0]?.groupLabel,
-                                    name: lance.name,
-                                    asForce: lance.asForce ? 'exists' : 'null',
-                                });
-
                                 return (
                                     <fieldset key={lanceIdx} className="fieldset">
                                         <legend>{lanceName}</legend>

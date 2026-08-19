@@ -83,7 +83,7 @@ export default class ClassicBattleTechRosterPrint extends React.Component<IPrint
                           &nbsp;|&nbsp;
                           {group.getTotalTons()} Tons - {group.getTech()}
                           &nbsp;|&nbsp;
-                          Group BV2: {group.getTotaBV2()}
+                          Group BV2: {group.getTotalBV2()}
                         </th>
                       </tr>
                       <tr>
