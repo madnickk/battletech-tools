@@ -7,6 +7,8 @@ import { buildASLanceFromForce, buildCBTLanceFromForce, buildASLanceFromFavorite
 
 export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyProps, IMultiplayerLobbyState> {
 
+    private _restoreTimer: ReturnType<typeof setInterval> | null = null;
+
     constructor(props: IMultiplayerLobbyProps) {
         super(props);
 
@@ -34,7 +36,35 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
             copied: false,
             savedRoomCode: savedRoom,
             savedRole: savedRole,
+            restoreCountdown: props.canRestoreRoom ? 60 : null,
         };
+    }
+
+    componentDidMount(): void {
+        if (this.props.canRestoreRoom) {
+            this._startRestoreCountdown();
+        }
+    }
+
+    componentWillUnmount(): void {
+        if (this._restoreTimer) {
+            clearInterval(this._restoreTimer);
+        }
+    }
+
+    _startRestoreCountdown = (): void => {
+        this._restoreTimer = setInterval(() => {
+            if (this.state.restoreCountdown === null) return;
+            if (this.state.restoreCountdown <= 1) {
+                if (this._restoreTimer) {
+                    clearInterval(this._restoreTimer);
+                    this._restoreTimer = null;
+                }
+                this.handleRestoreRoom();
+            } else {
+                this.setState({ restoreCountdown: this.state.restoreCountdown - 1 });
+            }
+        }, 1000);
     }
 
     handleCreateRoom = (): void => {
@@ -65,6 +95,29 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
     handleRejoin = (): void => {
         this.props.onRejoin();
         this.setState({ mode: "connecting" });
+    }
+
+    handleRestoreRoom = (): void => {
+        if (this._restoreTimer) {
+            clearInterval(this._restoreTimer);
+            this._restoreTimer = null;
+        }
+        const name = this.state.playerName.trim();
+        if (!name) {
+            this.setState({ error: "Bitte gib deinen Namen ein." });
+            return;
+        }
+        this.props.onRestoreRoom(name);
+        this.setState({ mode: "waiting", restoreCountdown: null });
+    }
+
+    handleDismissRestore = (): void => {
+        if (this._restoreTimer) {
+            clearInterval(this._restoreTimer);
+            this._restoreTimer = null;
+        }
+        this.props.onDismissRestore();
+        this.setState({ restoreCountdown: null });
     }
 
     handleAddCurrentAS = (): void => {
@@ -130,6 +183,13 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
                         {manager?.status === EMultiplayerStatus.connecting && (
                             <div className="alert alert-info">Verbindung wird hergestellt...</div>
                         )}
+                        {manager?.status === EMultiplayerStatus.migrating && (
+                            <div className="alert alert-warning">
+                                <strong>Verbindung wird wiederhergestellt...</strong>
+                                <br />
+                                Ein neuer Spielleiter wird ermittelt.
+                            </div>
+                        )}
                         {manager?.status === EMultiplayerStatus.connected && manager?.isHost && (
                             <>
                                 <div className="alert alert-success">Spiel erstellt! Teile den Code mit deinen Mitspielern:</div>
@@ -165,7 +225,7 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
                                 Neue Lobby starten
                             </button>
                         )}
-                        {manager?.status !== EMultiplayerStatus.error && manager?.status !== EMultiplayerStatus.disconnected && (
+                        {manager?.status !== EMultiplayerStatus.error && manager?.status !== EMultiplayerStatus.disconnected && manager?.status !== EMultiplayerStatus.migrating && (
                             <button className="btn btn-secondary mt-3" onClick={this.props.onDisconnect}>
                                 Verbindung trennen
                             </button>
@@ -182,7 +242,23 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
 
         return (
             <div>
-                {this.state.savedRoomCode && (
+                {this.props.canRestoreRoom && this.state.restoreCountdown !== null && (
+                    <div className="alert alert-info d-flex align-items-center justify-content-between mb-4">
+                        <div>
+                            <strong>Letztes Spiel gefunden.</strong> Automatische Wiederherstellung in {this.state.restoreCountdown} Sekunden...
+                        </div>
+                        <div>
+                            <button className="btn btn-sm btn-primary me-2" onClick={this.handleRestoreRoom}>
+                                Jetzt wiederherstellen
+                            </button>
+                            <button className="btn btn-sm btn-outline-secondary" onClick={this.handleDismissRestore}>
+                                Abbrechen
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {this.state.savedRoomCode && !this.props.canRestoreRoom && (
                     <div className="alert alert-info d-flex align-items-center justify-content-between mb-4">
                         <div>
                             <strong>Vorheriges Spiel:</strong> Raum <strong>{this.state.savedRoomCode}</strong>
@@ -195,7 +271,6 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
                 )}
 
                 <div className="row">
-                    {/* Create Game */}
                     <div className="col-md-6 mb-4">
                         <div className="text-section lr-margin">
                             <h2>Spiel erstellen</h2>
@@ -220,7 +295,6 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
                         </div>
                     </div>
 
-                    {/* Join Game */}
                     <div className="col-md-6 mb-4">
                         <div className="text-section lr-margin">
                             <h2>Spiel beitreten</h2>
@@ -257,7 +331,6 @@ export default class MultiplayerLobby extends React.Component<IMultiplayerLobbyP
                     </div>
                 </div>
 
-                {/* Lance Selection */}
                 <div className="text-section lr-margin">
                     <h2>Lanzen auswählen</h2>
                     <div className="section-content">
@@ -386,10 +459,13 @@ interface IMultiplayerLobbyProps {
     appGlobals: IAppGlobals;
     manager: MultiplayerManager | null;
     error: string;
+    canRestoreRoom: boolean;
     onCreateRoom: (playerName: string, lances: IMultiplayerLance[]) => void;
     onJoinRoom: (roomCode: string, playerName: string, lances: IMultiplayerLance[]) => void;
     onRejoin: () => void;
     onDisconnect: () => void;
+    onRestoreRoom: (playerName: string) => void;
+    onDismissRestore: () => void;
 }
 
 interface IMultiplayerLobbyState {
@@ -401,4 +477,5 @@ interface IMultiplayerLobbyState {
     copied: boolean;
     savedRoomCode: string | null;
     savedRole: string | null;
+    restoreCountdown: number | null;
 }

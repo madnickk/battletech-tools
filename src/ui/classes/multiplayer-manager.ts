@@ -27,6 +27,7 @@ export enum EMultiplayerStatus {
     connecting = "connecting",
     connected = "connected",
     error = "error",
+    migrating = "migrating",
 }
 
 // --- Lance Data ---
@@ -55,12 +56,18 @@ export interface IMultiplayerCallbacks {
     onPlayerLeft: (peerId: string) => void;
     onGameStateUpdate: (players: IMultiplayerPlayer[]) => void;
     onError: (error: string) => void;
+    onHostMigration?: (newHostPeerId: string) => void;
+    onRoomRestored?: () => void;
 }
 
 // --- localStorage Keys ---
 const LS_ROOM = "multiplayer-room";
 const LS_NAME = "multiplayer-name";
 const LS_ROLE = "multiplayer-role";
+const LS_GAME_STATE = "multiplayer-game-state";
+const LS_ROOM_TIMESTAMP = "multiplayer-room-ts";
+
+const ROOM_EXPIRY_MS = 5 * 60 * 1000;
 
 // --- Manager ---
 
@@ -79,6 +86,10 @@ export default class MultiplayerManager {
     private _players: IMultiplayerPlayer[] = [];
     private _callbacks: IMultiplayerCallbacks | null = null;
     private _playStateUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+    private _reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    private _reconnectAttempts: number = 0;
+    private _maxReconnectAttempts: number = 10;
+    private _isMigrating: boolean = false;
 
     get role(): EMultiplayerRole { return this._role; }
     get status(): EMultiplayerStatus { return this._status; }
@@ -88,6 +99,7 @@ export default class MultiplayerManager {
     get players(): IMultiplayerPlayer[] { return [...this._players]; }
     get isConnected(): boolean { return this._status === EMultiplayerStatus.connected; }
     get isHost(): boolean { return this._role === EMultiplayerRole.host; }
+    get connectedPlayerCount(): number { return Object.keys(this._connections).length; }
 
     constructor(callbacks: IMultiplayerCallbacks) {
         this._callbacks = callbacks;
@@ -133,6 +145,7 @@ export default class MultiplayerManager {
             };
             this._players = [hostPlayer];
             this._saveConnectionData();
+            this._persistGameState();
             this._callbacks?.onRoomCreated(this._roomCode);
             this._callbacks?.onGameStateUpdate(this._players);
         });
@@ -191,6 +204,7 @@ export default class MultiplayerManager {
             conn.on("open", () => {
                 this._hostConnection = conn;
                 this._setStatus(EMultiplayerStatus.connected);
+                this._reconnectAttempts = 0;
 
                 this._send(conn, {
                     type: "join",
@@ -206,8 +220,8 @@ export default class MultiplayerManager {
 
             conn.on("close", () => {
                 console.warn("Host connection closed");
-                this._setStatus(EMultiplayerStatus.disconnected);
-                this._callbacks?.onError("Verbindung zum Spielleiter verloren");
+                this._hostConnection = null;
+                this._handleHostLost();
             });
 
             conn.on("error", (err) => {
@@ -219,10 +233,14 @@ export default class MultiplayerManager {
 
         this._peer.on("error", (err) => {
             console.error("Multiplayer PeerJS error:", err);
-            this._setStatus(EMultiplayerStatus.error);
-            this._callbacks?.onError(err.type === "peer-unavailable"
-                ? "Raum nicht gefunden. Überprüfe den Code."
-                : err.message);
+            if (this._isMigrating && err.type === "peer-unavailable") {
+                this._attemptReconnect(roomCode);
+            } else {
+                this._setStatus(EMultiplayerStatus.error);
+                this._callbacks?.onError(err.type === "peer-unavailable"
+                    ? "Raum nicht gefunden. Überprüfe den Code."
+                    : err.message);
+            }
         });
     }
 
@@ -323,6 +341,10 @@ export default class MultiplayerManager {
             clearTimeout(this._playStateUpdateTimer);
             this._playStateUpdateTimer = null;
         }
+        if (this._reconnectTimer) {
+            clearTimeout(this._reconnectTimer);
+            this._reconnectTimer = null;
+        }
 
         if (this._role === EMultiplayerRole.host) {
             this._broadcast({ type: "leave" });
@@ -343,7 +365,193 @@ export default class MultiplayerManager {
         this._playerName = "";
         this._localPeerId = "";
         this._players = [];
-        this._clearConnectionData();
+        this._reconnectAttempts = 0;
+        this._clearGameState();
+    }
+
+    leaveAsHost(): void {
+        if (this._role !== EMultiplayerRole.host) {
+            this.disconnect();
+            return;
+        }
+
+        const otherPlayers = this._players.filter(p => !p.isGM);
+
+        if (otherPlayers.length === 0) {
+            this._persistGameState();
+            this.disconnect();
+            return;
+        }
+
+        const sortedClients = Object.keys(this._connections).sort();
+        if (sortedClients.length === 0) {
+            this._persistGameState();
+            this.disconnect();
+            return;
+        }
+
+        const newHostPeerId = sortedClients[0];
+
+        const migratedPlayers = this._players.filter(p => !p.isGM);
+
+        this._broadcast({
+            type: "host-migration",
+            newHostPeerId: newHostPeerId,
+            players: migratedPlayers,
+            roomCode: this._roomCode,
+        } as IMultiplayerMessage);
+
+        this._persistGameState();
+
+        setTimeout(() => {
+            if (this._peer) {
+                this._peer.destroy();
+                this._peer = null;
+            }
+
+            this._connections = {};
+            this._hostConnection = null;
+            this._role = EMultiplayerRole.none;
+            this._status = EMultiplayerStatus.disconnected;
+            this._roomCode = "";
+            this._playerName = "";
+            this._localPeerId = "";
+            this._players = [];
+            this._reconnectAttempts = 0;
+            this._clearGameState();
+        }, 1000);
+    }
+
+    // --- Host Migration (Client-side) ---
+
+    private _handleHostLost(): void {
+        if (this._isMigrating) {
+            return;
+        }
+
+        const savedState = this.getSavedGameState();
+        if (!savedState) {
+            this._setStatus(EMultiplayerStatus.disconnected);
+            this._callbacks?.onError("Verbindung zum Spielleiter verloren");
+            return;
+        }
+
+        const gmPlayer = savedState.players.find(p => p.isGM);
+        if (!gmPlayer) {
+            this._setStatus(EMultiplayerStatus.disconnected);
+            this._callbacks?.onError("Verbindung zum Spielleiter verloren");
+            return;
+        }
+
+        this._isMigrating = true;
+        this._setStatus(EMultiplayerStatus.migrating);
+        this._callbacks?.onHostMigration?.(gmPlayer.peerId);
+        this._attemptReconnect(savedState.roomCode);
+    }
+
+    private _becomeHostAfterMigration(roomCode: string, players: IMultiplayerPlayer[]): void {
+        this._roomCode = roomCode;
+        this._players = players.map(p => ({
+            ...p,
+            isGM: p.peerId === this._localPeerId ? true : p.isGM,
+        }));
+
+        if (this._hostConnection) {
+            try {
+                this._hostConnection.close();
+            } catch (e) {
+                console.warn("Error closing old host connection:", e);
+            }
+            this._hostConnection = null;
+        }
+
+        if (this._peer) {
+            this._peer.destroy();
+            this._peer = null;
+        }
+
+        this._peer = new Peer("btt-" + this._roomCode, {
+            host: '0.peerjs.com',
+            port: 443,
+            path: '/',
+            secure: true,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
+        });
+
+        this._peer.on("open", (id) => {
+            this._localPeerId = id;
+            this._role = EMultiplayerRole.host;
+            this._isMigrating = false;
+            this._setStatus(EMultiplayerStatus.connected);
+
+            const myPlayerIdx = this._players.findIndex(p => p.peerId === this._localPeerId);
+            if (myPlayerIdx >= 0) {
+                this._players[myPlayerIdx].isGM = true;
+            }
+
+            this._saveConnectionData();
+            this._persistGameState();
+            this._callbacks?.onRoomRestored?.();
+            this._callbacks?.onGameStateUpdate(this._players);
+        });
+
+        this._peer.on("connection", (conn) => {
+            conn.on("iceStateChanged", () => {
+                console.log("Host ICE connection state changed (after migration)");
+            });
+            this._handleHostConnection(conn);
+        });
+
+        this._peer.on("error", (err) => {
+            console.error("PeerJS Error (after migration):", err);
+            if (err.type === "unavailable-id") {
+                if (this._peer) {
+                    this._peer.destroy();
+                    this._peer = null;
+                }
+                setTimeout(() => {
+                    this._becomeHostAfterMigration(roomCode, players);
+                }, 5000);
+            } else {
+                this._isMigrating = false;
+                this._setStatus(EMultiplayerStatus.error);
+                this._callbacks?.onError(err.message);
+            }
+        });
+    }
+
+    private _attemptReconnect(roomCode: string): void {
+        if (this._reconnectAttempts >= this._maxReconnectAttempts) {
+            this._isMigrating = false;
+            this._setStatus(EMultiplayerStatus.disconnected);
+            this._callbacks?.onError("Verbindung zum Spielleiter konnte nicht wiederhergestellt werden.");
+            return;
+        }
+
+        this._reconnectAttempts++;
+        this._reconnectTimer = setTimeout(() => {
+            if (this._hostConnection) {
+                try {
+                    this._hostConnection.close();
+                } catch (e) {
+                    console.warn("Error closing old host connection:", e);
+                }
+                this._hostConnection = null;
+            }
+
+            if (this._peer) {
+                this._peer.destroy();
+                this._peer = null;
+            }
+
+            this.joinRoom(roomCode, this._playerName, []);
+        }, 3000);
     }
 
     // --- Reconnection helpers ---
@@ -364,6 +572,95 @@ export default class MultiplayerManager {
         return localStorage.getItem(LS_ROLE);
     }
 
+    getSavedGameState(): { roomCode: string; players: IMultiplayerPlayer[]; timestamp: number } | null {
+        const stateStr = localStorage.getItem(LS_GAME_STATE);
+        const tsStr = localStorage.getItem(LS_ROOM_TIMESTAMP);
+        if (!stateStr || !tsStr) return null;
+
+        try {
+            const players = JSON.parse(stateStr) as IMultiplayerPlayer[];
+            const timestamp = parseInt(tsStr, 10);
+            const roomCode = localStorage.getItem(LS_ROOM) || "";
+            return { roomCode, players, timestamp };
+        } catch {
+            return null;
+        }
+    }
+
+    isRestorableRoom(): boolean {
+        const saved = this.getSavedGameState();
+        if (!saved) return false;
+        return (Date.now() - saved.timestamp) < ROOM_EXPIRY_MS;
+    }
+
+    restoreRoom(playerName: string): boolean {
+        const saved = this.getSavedGameState();
+        if (!saved || !this.isRestorableRoom()) return false;
+
+        this._roomCode = saved.roomCode;
+        this._playerName = playerName;
+
+        this._role = EMultiplayerRole.host;
+        this._setStatus(EMultiplayerStatus.connecting);
+
+        this._peer = new Peer("btt-" + this._roomCode, {
+            host: '0.peerjs.com',
+            port: 443,
+            path: '/',
+            secure: true,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
+        });
+
+        this._peer.on("open", (id) => {
+            this._localPeerId = id;
+            this._setStatus(EMultiplayerStatus.connected);
+
+            this._players = saved.players.map(p => {
+                if (p.isGM) {
+                    return { ...p, peerId: id, name: playerName };
+                }
+                return p;
+            });
+
+            this._saveConnectionData();
+            this._persistGameState();
+            this._callbacks?.onRoomCreated(this._roomCode);
+            this._callbacks?.onRoomRestored?.();
+            this._callbacks?.onGameStateUpdate(this._players);
+        });
+
+        this._peer.on("connection", (conn) => {
+            conn.on("iceStateChanged", () => {
+                console.log("Host ICE connection state changed (after restore)");
+            });
+            this._handleHostConnection(conn);
+        });
+
+        this._peer.on("error", (err) => {
+            console.error("PeerJS Error (after restore):", err);
+            this._setStatus(EMultiplayerStatus.error);
+            this._callbacks?.onError(err.type === "unavailable-id"
+                ? "Raumcode ist bereits vergeben. Bitte wähle einen anderen."
+                : err.message);
+        });
+
+        return true;
+    }
+
+    clearSavedGameState(): void {
+        localStorage.removeItem(LS_GAME_STATE);
+        localStorage.removeItem(LS_ROOM_TIMESTAMP);
+        localStorage.removeItem(LS_ROOM);
+        localStorage.removeItem(LS_NAME);
+        localStorage.removeItem(LS_ROLE);
+    }
+
     // --- Host: handle incoming client connections ---
 
     private _handleHostConnection(conn: DataConnection): void {
@@ -374,13 +671,34 @@ export default class MultiplayerManager {
             const msg = data as IMultiplayerMessage;
 
             if (msg.type === "join") {
-                const newPlayer: IMultiplayerPlayer = {
-                    peerId,
-                    name: msg.name || "Spieler",
-                    isGM: false,
-                    lances: msg.lances || [],
-                };
-                this._players.push(newPlayer);
+                const existingPlayer = this._players.find(p => p.peerId === peerId);
+                if (existingPlayer) {
+                    existingPlayer.name = msg.name || existingPlayer.name;
+                    if (msg.lances && msg.lances.length > 0) {
+                        existingPlayer.lances = msg.lances;
+                    }
+                } else {
+                    const playerName = msg.name || "Spieler";
+                    const existingByName = this._players.find(
+                        p => p.name === playerName && !p.isGM && !this._connections[p.peerId]
+                    );
+                    
+                    if (existingByName) {
+                        existingByName.peerId = peerId;
+                        if (msg.lances && msg.lances.length > 0) {
+                            existingByName.lances = msg.lances;
+                        }
+                    } else {
+                        const newPlayer: IMultiplayerPlayer = {
+                            peerId,
+                            name: playerName,
+                            isGM: false,
+                            lances: msg.lances || [],
+                        };
+                        this._players.push(newPlayer);
+                        this._callbacks?.onPlayerJoined(newPlayer);
+                    }
+                }
 
                 this._send(conn, {
                     type: "game-state",
@@ -391,7 +709,6 @@ export default class MultiplayerManager {
                     players: this._players,
                 } as IMultiplayerMessage);
 
-                this._callbacks?.onPlayerJoined(newPlayer);
                 this._callbacks?.onGameStateUpdate(this._players);
             } else if (msg.type === "lance-update" || msg.type === "add-lance" || msg.type === "play-state-update") {
                 const player = this._players.find(p => p.peerId === peerId);
@@ -434,6 +751,22 @@ export default class MultiplayerManager {
         if (msg.type === "game-state" && msg.players) {
             this._players = msg.players;
             this._callbacks?.onGameStateUpdate(this._players);
+        } else if (msg.type === "host-migration") {
+            this._isMigrating = true;
+            const newHostPeerId = msg.newHostPeerId || "";
+            if (newHostPeerId === this._localPeerId) {
+                this._setStatus(EMultiplayerStatus.migrating);
+                this._callbacks?.onHostMigration?.(newHostPeerId);
+                if (msg.players && msg.roomCode) {
+                    this._becomeHostAfterMigration(msg.roomCode, msg.players);
+                }
+            } else {
+                this._setStatus(EMultiplayerStatus.migrating);
+                this._callbacks?.onHostMigration?.(newHostPeerId);
+                if (msg.roomCode) {
+                    this._attemptReconnect(msg.roomCode);
+                }
+            }
         }
     }
 
@@ -445,6 +778,7 @@ export default class MultiplayerManager {
             players: this._players,
         } as IMultiplayerMessage);
         this._callbacks?.onGameStateUpdate(this._players);
+        this._persistGameState();
     }
 
     private _broadcast(msg: IMultiplayerMessage): void {
@@ -480,6 +814,16 @@ export default class MultiplayerManager {
         localStorage.setItem(LS_ROLE, this._role);
     }
 
+    private _persistGameState(): void {
+        localStorage.setItem(LS_GAME_STATE, JSON.stringify(this._players));
+        localStorage.setItem(LS_ROOM_TIMESTAMP, Date.now().toString());
+    }
+
+    private _clearGameState(): void {
+        localStorage.removeItem(LS_GAME_STATE);
+        localStorage.removeItem(LS_ROOM_TIMESTAMP);
+    }
+
     private _clearConnectionData(): void {
         localStorage.removeItem(LS_ROOM);
         localStorage.removeItem(LS_NAME);
@@ -499,9 +843,11 @@ export default class MultiplayerManager {
 // --- Message Protocol ---
 
 export interface IMultiplayerMessage {
-    type: "join" | "lance-update" | "add-lance" | "remove-lance" | "game-state" | "leave" | "play-state-update";
+    type: "join" | "lance-update" | "add-lance" | "remove-lance" | "game-state" | "leave" | "play-state-update" | "host-migration";
     name?: string;
     lances?: IMultiplayerLance[];
     lanceIndex?: number;
     players?: IMultiplayerPlayer[];
+    newHostPeerId?: string;
+    roomCode?: string;
 }

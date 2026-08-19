@@ -14,6 +14,14 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
 
     constructor(props: IMultiplayerProps) {
         super(props);
+
+        const existing = getMultiplayerManager();
+        const canRestore = existing ? false : this._checkRestorable();
+
+        const savedRoom = localStorage.getItem("multiplayer-room");
+        const savedRole = localStorage.getItem("multiplayer-role");
+        const roomExpired = !!(savedRoom && savedRole === "host" && !canRestore);
+
         this.state = {
             updated: false,
             status: EMultiplayerStatus.disconnected,
@@ -22,12 +30,13 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
             error: "",
             showRules: false,
             copyMessage: "",
+            migrationMessage: "",
+            canRestoreRoom: canRestore,
+            roomExpired: roomExpired,
         };
 
         this.props.appGlobals.makeDocumentTitle("Multiplayer");
 
-        // Reconnect to existing singleton manager
-        const existing = getMultiplayerManager();
         if (existing && existing.isConnected) {
             this._manager = existing;
             setTimeout(() => {
@@ -38,8 +47,11 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
                 });
             }, 0);
             this._attachCallbacks(existing);
+        } else if (existing && existing.status === EMultiplayerStatus.migrating) {
+            this._manager = existing;
+            this._attachCallbacks(existing);
+            this.setState({ status: EMultiplayerStatus.migrating });
         } else if (existing) {
-            // Manager exists but disconnected — clean it up
             existing.disconnect();
             setMultiplayerManager(null);
         }
@@ -47,8 +59,20 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
 
     private _manager: MultiplayerManager | null = null;
 
+    private _checkRestorable(): boolean {
+        const tempManager = new MultiplayerManager({
+            onStatusChange: () => {},
+            onRoomCreated: () => {},
+            onPlayerJoined: () => {},
+            onPlayerLeft: () => {},
+            onGameStateUpdate: () => {},
+            onError: () => {},
+        });
+        const restorable = tempManager.isRestorableRoom();
+        return restorable;
+    }
+
     componentWillUnmount(): void {
-        // Do NOT destroy manager — keep alive for reconnection
     }
 
     private _getOrCreateManager = (): MultiplayerManager => {
@@ -59,7 +83,7 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
                     this.setState({ status });
                 },
                 onRoomCreated: (roomCode) => {
-                    this.setState({ roomCode });
+                    this.setState({ roomCode, canRestoreRoom: false });
                 },
                 onPlayerJoined: () => {},
                 onPlayerLeft: () => {},
@@ -68,6 +92,17 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
                 },
                 onError: (error) => {
                     this.setState({ error });
+                },
+                onHostMigration: (newHostPeerId) => {
+                    const isMe = this._manager?.localPeerId === newHostPeerId;
+                    this.setState({
+                        migrationMessage: isMe
+                            ? "Du übernimmst die Rolle des Spielleiters..."
+                            : "Spielleiter hat die Verbindung verlassen. Verbindung wird wiederhergestellt...",
+                    });
+                },
+                onRoomRestored: () => {
+                    this.setState({ migrationMessage: "" });
                 },
             });
             setMultiplayerManager(manager);
@@ -82,7 +117,7 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
                 this.setState({ status });
             },
             onRoomCreated: (roomCode: string) => {
-                this.setState({ roomCode });
+                this.setState({ roomCode, canRestoreRoom: false });
             },
             onPlayerJoined: () => {},
             onPlayerLeft: () => {},
@@ -92,19 +127,30 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
             onError: (error: string) => {
                 this.setState({ error });
             },
+            onHostMigration: (newHostPeerId: string) => {
+                const isMe = manager.localPeerId === newHostPeerId;
+                this.setState({
+                    migrationMessage: isMe
+                        ? "Du übernimmst die Rolle des Spielleiters..."
+                        : "Spielleiter hat die Verbindung verlassen. Verbindung wird wiederhergestellt...",
+                });
+            },
+            onRoomRestored: () => {
+                this.setState({ migrationMessage: "" });
+            },
         });
     }
 
     handleCreateRoom = (playerName: string, lances: IMultiplayerLance[]): void => {
         const manager = this._getOrCreateManager();
         manager.createRoom(playerName, lances);
-        this.setState({ updated: true });
+        this.setState({ updated: true, canRestoreRoom: false });
     }
 
     handleJoinRoom = (roomCode: string, playerName: string, lances: IMultiplayerLance[]): void => {
         const manager = this._getOrCreateManager();
         manager.joinRoom(roomCode, playerName, lances);
-        this.setState({ updated: true });
+        this.setState({ updated: true, canRestoreRoom: false });
     }
 
     handleRejoin = (): void => {
@@ -115,17 +161,45 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
         }
     }
 
+    handleRestoreRoom = (playerName: string): void => {
+        const manager = this._getOrCreateManager();
+        const success = manager.restoreRoom(playerName);
+        if (success) {
+            this.setState({ canRestoreRoom: false });
+        }
+    }
+
+    handleDismissRestore = (): void => {
+        const tempManager = new MultiplayerManager({
+            onStatusChange: () => {},
+            onRoomCreated: () => {},
+            onPlayerJoined: () => {},
+            onPlayerLeft: () => {},
+            onGameStateUpdate: () => {},
+            onError: () => {},
+        });
+        tempManager.clearSavedGameState();
+        this.setState({ canRestoreRoom: false });
+    }
+
     handleDisconnect = (): void => {
         if (this._manager) {
-            this._manager.disconnect();
-            setMultiplayerManager(null);
-            this._manager = null;
+            if (this._manager.isHost && this._manager.connectedPlayerCount > 0) {
+                this._manager.leaveAsHost();
+                setMultiplayerManager(null);
+                this._manager = null;
+            } else {
+                this._manager.disconnect();
+                setMultiplayerManager(null);
+                this._manager = null;
+            }
         }
         this.setState({
             status: EMultiplayerStatus.disconnected,
             roomCode: "",
             players: [],
             error: "",
+            migrationMessage: "",
         });
     }
 
@@ -145,6 +219,7 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
 
     render = (): JSX.Element => {
         const isInGame = this._manager && this._manager.isConnected;
+        const isMigrating = this._manager && this._manager.status === EMultiplayerStatus.migrating;
         const cardMode = this.props.appGlobals.appSettings.alphaStrikeInPlayCardMode;
 
         return (
@@ -233,6 +308,14 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
                     </StandardModal>
                 )}
 
+                {isMigrating && (
+                    <div className="alert alert-warning text-center m-3">
+                        <strong>Verbindung wird wiederhergestellt...</strong>
+                        <br />
+                        {this.state.migrationMessage || "Bitte warten..."}
+                    </div>
+                )}
+
                 {isInGame && (
                     <header className="topmenu">
                         <ul className="main-menu">
@@ -294,24 +377,33 @@ export default class Multiplayer extends React.Component<IMultiplayerProps, IMul
                     </header>
                 )}
 
-                {!isInGame ? (
-                    <MultiplayerLobby
-                        appGlobals={this.props.appGlobals}
-                        manager={this._manager}
-                        error={this.state.error}
-                        onCreateRoom={this.handleCreateRoom}
-                        onJoinRoom={this.handleJoinRoom}
-                        onRejoin={this.handleRejoin}
-                        onDisconnect={this.handleDisconnect}
-                    />
-                ) : (
+                {!isInGame && !isMigrating ? (
+                    <>
+                        {this.state.roomExpired && (
+                            <div className="alert alert-warning m-3">
+                                <strong>Raum wurde geschlossen.</strong> Der Raum konnte nicht wiederhergestellt werden (zu lange inaktiv oder manuell verlassen). Bitte erstelle einen neuen Raum.
+                            </div>
+                        )}
+                        <MultiplayerLobby
+                            appGlobals={this.props.appGlobals}
+                            manager={this._manager}
+                            error={this.state.error}
+                            canRestoreRoom={this.state.canRestoreRoom}
+                            onCreateRoom={this.handleCreateRoom}
+                            onJoinRoom={this.handleJoinRoom}
+                            onRejoin={this.handleRejoin}
+                            onDisconnect={this.handleDisconnect}
+                            onRestoreRoom={this.handleRestoreRoom}
+                            onDismissRestore={this.handleDismissRestore}
+                        />
+                    </>
+                ) : isMigrating ? null : (
                     <>
                         <MultiplayerStatus
                             manager={this._manager}
                             players={this.state.players}
                         />
 
-                        {/* Game board — all players' cards (local player first) */}
                         {sortPlayersLocalFirst(this.state.players, this._manager?.localPeerId || "").map((player) => (
                             <MultiplayerPlayerCards
                                 key={player.peerId}
@@ -340,4 +432,7 @@ interface IMultiplayerState {
     error: string;
     showRules: boolean;
     copyMessage: string;
+    migrationMessage: string;
+    canRestoreRoom: boolean;
+    roomExpired: boolean;
 }

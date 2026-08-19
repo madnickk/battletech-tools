@@ -20,7 +20,9 @@ export default class MultiplayerStatus extends React.Component<IMultiplayerStatu
             ? "text-success"
             : manager.status === EMultiplayerStatus.error
                 ? "text-danger"
-                : "text-warning";
+                : manager.status === EMultiplayerStatus.migrating
+                    ? "text-warning"
+                    : "text-warning";
 
         return (
             <div className="multiplayer-status-bar mb-3 p-2 border rounded bg-dark">
