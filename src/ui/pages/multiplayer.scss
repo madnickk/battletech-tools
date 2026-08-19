@@ -1,0 +1,187 @@
+@use "../../common.scss" as *;
+
+.room-code-display {
+    display: inline-flex;
+    align-items: center;
+    background: #222;
+    border: 2px solid #dfab2d;
+    border-radius: 8px;
+    padding: 12px 24px;
+    margin: 16px 0;
+
+    .room-code {
+        font-size: 2rem;
+        font-weight: bold;
+        letter-spacing: 0.3em;
+        color: #fdfde3;
+        font-family: monospace;
+    }
+}
+
+.room-code-banner {
+    background: #1a1a1a;
+    border-color: #dfab2d !important;
+
+    .room-code {
+        font-size: 1.4rem;
+        font-weight: bold;
+        letter-spacing: 0.2em;
+        color: #fdfde3;
+        font-family: monospace;
+    }
+}
+
+.room-code-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.375rem;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: #fdfde3;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: background 0.2s;
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.15);
+    }
+
+    strong {
+        color: #dfab2d;
+    }
+
+    .btn {
+        font-size: 0.75rem;
+    }
+
+    .copy-feedback {
+        margin-left: 0.5rem;
+        color: #dfab2d;
+        font-weight: bold;
+        animation: fadeInOut 2s;
+    }
+}
+
+@keyframes fadeInOut {
+    0% { opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+.multiplayer-status-bar {
+    background: #1a1a1a;
+    border-color: #444 !important;
+}
+
+.multiplayer-player-cards {
+    // Verwende text-section Stil aus index.scss
+    border-radius: 0.5rem !important;
+    margin: 0 0 1rem 0 !important;
+    border: solid 2px $primaryBG !important;
+    background: $textSectionBG !important;
+    color: $textSectionFG !important;
+    overflow: hidden !important;
+
+    h5 {
+        margin: 0 !important;
+    }
+
+    // Fieldset Styles für Lanzen
+    .fieldset {
+        border: solid 2px $secondaryBG !important;
+        border-radius: 0.5rem !important;
+        margin: 0 0 1rem 0 !important;
+        padding: 0 1rem 1rem 1rem !important;
+        
+        legend {
+            background: $secondaryBG !important;
+            color: $secondaryTextColor !important;
+            padding: 0 0.5rem !important;
+            margin: 0 0 0 0.5rem !important;
+            border-radius: 0.25rem !important;
+            font-size: 0.9rem !important;
+        }
+    }
+}
+
+.player-header-local {
+    background: $headerFooterBackground !important;
+    color: $headerFontColor !important;
+    border-bottom: solid 2px $primaryBG !important;
+    padding: 0 1rem 0.125rem 1rem !important;
+    border-top-right-radius: 0.5rem !important;
+    border-top-left-radius: 0.5rem !important;
+    margin: 0 0 1rem 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    cursor: pointer !important;
+    
+    h5 {
+        margin: 0 !important;
+        color: $headerFontColor !important;
+    }
+}
+
+.player-header-remote {
+    background: $headerFooterBackground !important;
+    color: $headerFontColor !important;
+    border-bottom: solid 2px $primaryBG !important;
+    padding: 0 1rem 0.125rem 1rem !important;
+    border-top-right-radius: 0.5rem !important;
+    border-top-left-radius: 0.5rem !important;
+    margin: 0 0 1rem 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    cursor: pointer !important;
+    
+    h5 {
+        margin: 0 !important;
+        color: $headerFontColor !important;
+    }
+}
+
+.multiplayer-lance-card {
+    background: #222;
+    border-color: #555 !important;
+}
+
+.selected-lances {
+    background: #1a1a1a;
+    padding: 12px;
+    padding-bottom: 20px;
+    border-radius: 6px;
+}
+
+.selected-lance-item {
+    background: #222;
+    color: #fdfde3;
+
+    &:hover {
+        background: #2a2a2a;
+    }
+}
+
+.topbar-btn-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.btn-leave-game {
+    background: #c00;
+    border-color: #c00;
+    color: #fff;
+
+    &:hover {
+        background: #a00;
+        border-color: #a00;
+        color: #fff;
+    }
+}

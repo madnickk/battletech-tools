@@ -12,6 +12,7 @@ import { getAppSettings, getBattleMechSaves, getCurrentASForce, getCurrentBattle
 import { callAnalytics } from "../jdgAnalytics";
 import { generateUUID } from "../utils/generateUUID";
 import { getSSWXMLBasicInfo } from "../utils/getSSWXMLBasicInfo";
+import { getMultiplayerManager } from "./classes/multiplayer-manager";
 import Alerts from './classes/alerts';
 import { AppSettings } from "./classes/app_settings";
 import SanitizedHTML from './components/sanitized-html';
@@ -24,6 +25,7 @@ import Error404 from "./pages/error404";
 import Home from "./pages/home";
 import SettingsRouter from "./pages/settings/_router";
 import SSWSanityCheck from "./pages/ssw-sanity-check";
+import Multiplayer from "./pages/multiplayer";
 // import init, { AlphaStrikeUnit, add_testing, MULUnit } from "btlibs";
 let pjson = require('../../package.json');
 
@@ -311,6 +313,15 @@ export default class AppRouter extends React.Component<IAppRouterProps, IAppRout
         });
 
         saveCurrentASForce( appGlobals.appSettings, asForce.export() );
+
+        // Multiplayer auto-sync
+        const manager = getMultiplayerManager();
+        if (manager && manager.isConnected) {
+            manager.schedulePlayStateUpdate(
+                appGlobals.currentCBTForce?.export() || null,
+                asForce.export(),
+            );
+        }
     }
 
     saveASGroupFavorite = ( asGroup: AlphaStrikeGroup ): void => {
@@ -358,7 +369,15 @@ export default class AppRouter extends React.Component<IAppRouterProps, IAppRout
         });
 
         saveCurrentCBTForce( appGlobals.appSettings, bmForce.export() );
-        // saveFavoriteCBTGroupsObjects( appGlobals.appSettings, appGlobals.favoriteCBTGroups )
+
+        // Multiplayer auto-sync
+        const manager = getMultiplayerManager();
+        if (manager && manager.isConnected) {
+            manager.schedulePlayStateUpdate(
+                bmForce.export(),
+                appGlobals.currentASForce?.export() || null,
+            );
+        }
     }
 
     saveCBTGroupFavorite = ( bmGroup: BattleMechGroup ): void => {
@@ -550,6 +569,11 @@ export default class AppRouter extends React.Component<IAppRouterProps, IAppRout
                 }/>
                 <Route path={`${process.env.PUBLIC_URL}/about`}  element={
                     <About
+                        appGlobals={this.state.appGlobals}
+                    />
+                }/>
+                <Route path={`${process.env.PUBLIC_URL}/multiplayer`}  element={
+                    <Multiplayer
                         appGlobals={this.state.appGlobals}
                     />
                 }/>

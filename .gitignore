@@ -34,3 +34,6 @@ package-lock.json
 
 .vscode
 .vscode/*
+
+AGENTS.md
+setup.md

@@ -66,6 +66,15 @@ export default class Home extends React.Component<IHomeProps, IHomeState> {
 
                     </li>
                     <li>
+                      <h3><Link to="multiplayer">Multiplayer</Link></h3>
+                      <p>Spiele mit Freunden zusammen! Erstelle einen Raum und teile den Code mit deinen Mitspielern. Jeder Spieler hat seine eigene Lanze, und alle können die Lanzen der anderen sehen.</p>
+                      <ul>
+                        <li>Kein Server nötig — Verbindung direkt Browser-zu-Browser</li>
+                        <li>4 Spieler können zusammen spielen</li>
+                        <li>Jeder bearbeitet nur seine eigene Lanze</li>
+                      </ul>
+                    </li>
+                    <li>
                       <h4><Link to="settings/backup-and-restore">Backing up and Restoring</Link></h4>
                       <p className="alert alert-warning alert-thin">Your data is always private and stored on your own device. This means that if you lose your device you lose your data!</p>
                       <p>That said, I've coded a pretty robust set of backup and restore tools which you can save on your Dropbox/OneDrive/iCloud/NextCloud/OwnCloud/Box (ad nauseum).</p>

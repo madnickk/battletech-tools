@@ -1,0 +1,348 @@
+import React from "react";
+import { Link } from "react-router-dom";
+import { FaArrowCircleLeft, FaBook, FaList, FaTh } from "react-icons/fa";
+import { IAppGlobals } from "../app-router";
+import MultiplayerManager, { EMultiplayerStatus, IMultiplayerLance, IMultiplayerPlayer, getMultiplayerManager, setMultiplayerManager } from "../classes/multiplayer-manager";
+import MultiplayerLobby from "../components/multiplayer-lobby";
+import MultiplayerPlayerCards from "../components/multiplayer-player-cards";
+import MultiplayerStatus from "../components/multiplayer-status";
+import StandardModal from "../components/standard-modal";
+import UIPage from "../components/ui-page";
+
+export default class Multiplayer extends React.Component<IMultiplayerProps, IMultiplayerState> {
+
+    constructor(props: IMultiplayerProps) {
+        super(props);
+        this.state = {
+            updated: false,
+            status: EMultiplayerStatus.disconnected,
+            roomCode: "",
+            players: [],
+            error: "",
+            showRules: false,
+            copyMessage: "",
+        };
+
+        this.props.appGlobals.makeDocumentTitle("Multiplayer");
+
+        // Reconnect to existing singleton manager
+        const existing = getMultiplayerManager();
+        if (existing && existing.isConnected) {
+            this._manager = existing;
+            setTimeout(() => {
+                this.setState({
+                    status: existing.status,
+                    roomCode: existing.roomCode,
+                    players: existing.players,
+                });
+            }, 0);
+            this._attachCallbacks(existing);
+        } else if (existing) {
+            // Manager exists but disconnected — clean it up
+            existing.disconnect();
+            setMultiplayerManager(null);
+        }
+    }
+
+    private _manager: MultiplayerManager | null = null;
+
+    componentWillUnmount(): void {
+        // Do NOT destroy manager — keep alive for reconnection
+    }
+
+    private _getOrCreateManager = (): MultiplayerManager => {
+        let manager = getMultiplayerManager();
+        if (!manager) {
+            manager = new MultiplayerManager({
+                onStatusChange: (status) => {
+                    this.setState({ status });
+                },
+                onRoomCreated: (roomCode) => {
+                    this.setState({ roomCode });
+                },
+                onPlayerJoined: () => {},
+                onPlayerLeft: () => {},
+                onGameStateUpdate: (players) => {
+                    this.setState({ players });
+                },
+                onError: (error) => {
+                    this.setState({ error });
+                },
+            });
+            setMultiplayerManager(manager);
+        }
+        this._manager = manager;
+        return manager;
+    }
+
+    private _attachCallbacks(manager: MultiplayerManager): void {
+        manager.setCallbacks({
+            onStatusChange: (status: EMultiplayerStatus) => {
+                this.setState({ status });
+            },
+            onRoomCreated: (roomCode: string) => {
+                this.setState({ roomCode });
+            },
+            onPlayerJoined: () => {},
+            onPlayerLeft: () => {},
+            onGameStateUpdate: (players: IMultiplayerPlayer[]) => {
+                this.setState({ players });
+            },
+            onError: (error: string) => {
+                this.setState({ error });
+            },
+        });
+    }
+
+    handleCreateRoom = (playerName: string, lances: IMultiplayerLance[]): void => {
+        const manager = this._getOrCreateManager();
+        manager.createRoom(playerName, lances);
+        this.setState({ updated: true });
+    }
+
+    handleJoinRoom = (roomCode: string, playerName: string, lances: IMultiplayerLance[]): void => {
+        const manager = this._getOrCreateManager();
+        manager.joinRoom(roomCode, playerName, lances);
+        this.setState({ updated: true });
+    }
+
+    handleRejoin = (): void => {
+        const roomCode = localStorage.getItem("multiplayer-room");
+        const name = localStorage.getItem("multiplayer-name");
+        if (roomCode && name) {
+            this.handleJoinRoom(roomCode, name, []);
+        }
+    }
+
+    handleDisconnect = (): void => {
+        if (this._manager) {
+            this._manager.disconnect();
+            setMultiplayerManager(null);
+            this._manager = null;
+        }
+        this.setState({
+            status: EMultiplayerStatus.disconnected,
+            roomCode: "",
+            players: [],
+            error: "",
+        });
+    }
+
+    handleCopyRoomCode = (): void => {
+        if (this.state.roomCode) {
+            navigator.clipboard.writeText(this.state.roomCode);
+            this.setState({ copyMessage: "Code kopiert!" });
+            setTimeout(() => this.setState({ copyMessage: "" }), 2000);
+        }
+    }
+
+    private _toggleCardMode = (): void => {
+        let appSettings = this.props.appGlobals.appSettings;
+        appSettings.alphaStrikeInPlayCardMode = !appSettings.alphaStrikeInPlayCardMode;
+        this.props.appGlobals.saveAppSettings(appSettings);
+    }
+
+    render = (): JSX.Element => {
+        const isInGame = this._manager && this._manager.isConnected;
+        const cardMode = this.props.appGlobals.appSettings.alphaStrikeInPlayCardMode;
+
+        return (
+            <UIPage current="multiplayer" appGlobals={this.props.appGlobals}>
+                {this.state.showRules && (
+                    <StandardModal
+                        title="Alpha Strike Quickstart Rules"
+                        show={true}
+                        onClose={(e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ showRules: false }); }}
+                        className="modal-xl"
+                    >
+                        <div className="text-center mb-3">
+                            <em>Alpha Strike: Commander's Edition</em>
+                        </div>
+
+                        <h5>Movement</h5>
+                        <p>Each 'Mech has a Walk MP and a Run MP. During the Movement Phase, a 'Mech may Walk or Run (and optionally Jump). Walking costs 1 MP per hex, Running costs 1 MP per hex but adds +1 to the Target Number for enemies shooting at you. Jumping uses Jump MP and adds +1 TMM per hex jumped (max +3).</p>
+
+                        <h5>Attacking</h5>
+                        <p>To determine if an attack hits, roll 2D6 and compare to the Target Number (TN). The base TN is the attacker's Skill rating. Add modifiers for range (Short +0, Medium +1, Long +2, Extreme +3), movement of the target (+1 to +3 based on TMM), and other modifiers. If the roll equals or exceeds the TN, the attack hits.</p>
+
+                        <h5>Damage</h5>
+                        <p>Alpha Strike uses a simplified damage system. Each weapon has a Short/Medium/Long damage value. When a hit is scored, apply the damage for the appropriate range band. Damage is applied first to Armor, then to Structure. When all Structure is gone, the unit is Destroyed.</p>
+
+                        <h5>Heat</h5>
+                        <p>Some 'Mechs generate Heat when attacking. Heat is tracked on the Heat Scale. At Heat 1+, the unit suffers -2" movement per heat level. At Heat 3+, the unit must make a Shutdown roll (roll 2D6: 4+ stays on, 1-3 shuts down). Shutdown 'Mechs can be targeted freely.</p>
+
+                        <hr />
+                        <h5>Critical Hits Table (p. 50)</h5>
+                        <div className="table-responsive">
+                            <table className="table table-bordered table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>2D6</th>
+                                        <th>'Mech*</th>
+                                        <th>ProtoMech</th>
+                                        <th>Vehicle</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>2</td><td>Ammo Hit</td><td>Weapon Hit</td><td>Ammo Hit</td></tr>
+                                    <tr><td>3</td><td>Engine Hit</td><td>Weapon Hit</td><td>Crew Stunned</td></tr>
+                                    <tr><td>4</td><td>Fire Control Hit</td><td>Fire Control Hit</td><td>Fire Control Hit</td></tr>
+                                    <tr><td>5</td><td>No Critical Hit</td><td>MP Hit</td><td>Fire Control Hit</td></tr>
+                                    <tr><td>6</td><td>Weapon Hit</td><td>No Critical Hit</td><td>No Critical Hit</td></tr>
+                                    <tr><td>7</td><td>MP Hit</td><td>MP Hit</td><td>No Critical Hit</td></tr>
+                                    <tr><td>8</td><td>Weapon Hit</td><td>No Critical Hit</td><td>No Critical Hit</td></tr>
+                                    <tr><td>9</td><td>No Critical Hit</td><td>MP Hit</td><td>Weapon Hit</td></tr>
+                                    <tr><td>10</td><td>Fire Control Hit</td><td>Unit Destroyed</td><td>Weapon Hit</td></tr>
+                                    <tr><td>11</td><td>Engine Hit</td><td>Weapon Hit</td><td>Crew Killed</td></tr>
+                                    <tr><td>12</td><td>Unit Destroyed</td><td>Weapon Hit</td><td>Engine Hit</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <small className="text-muted">* Roll twice for critical hits on IndustrialMechs, and apply both critical hits.</small>
+
+                        <hr />
+                        <h5>To-Hit Modifiers</h5>
+                        <div className="table-responsive">
+                            <table className="table table-bordered table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Condition</th>
+                                        <th>Modifier</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>Attacker Skill (Green)</td><td>4</td></tr>
+                                    <tr><td>Attacker Skill (Regular)</td><td>3</td></tr>
+                                    <tr><td>Attacker Skill (Veteran)</td><td>2</td></tr>
+                                    <tr><td>Attacker Skill (Elite)</td><td>1</td></tr>
+                                    <tr><td>Range: Short</td><td>+0</td></tr>
+                                    <tr><td>Range: Medium</td><td>+1</td></tr>
+                                    <tr><td>Range: Long</td><td>+2</td></tr>
+                                    <tr><td>Range: Extreme</td><td>+3</td></tr>
+                                    <tr><td>Target TMM 1</td><td>+1</td></tr>
+                                    <tr><td>Target TMM 2</td><td>+2</td></tr>
+                                    <tr><td>Target TMM 3</td><td>+3</td></tr>
+                                    <tr><td>Target TMM 4+</td><td>+4</td></tr>
+                                    <tr><td>Running target</td><td>+1</td></tr>
+                                    <tr><td>Jumping target</td><td>+1 per hex (max +3)</td></tr>
+                                    <tr><td>Prone target (mech)</td><td>-2</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </StandardModal>
+                )}
+
+                {isInGame && (
+                    <header className="topmenu">
+                        <ul className="main-menu">
+                            <li>
+                                <Link
+                                    to={`${process.env.PUBLIC_URL}/alpha-strike/roster`}
+                                    title="Zum Alpha Strike Roster"
+                                >
+                                    <FaArrowCircleLeft />
+                                </Link>
+                            </li>
+                            <li>
+                                <button
+                                    className="btn btn-link"
+                                    onClick={this._toggleCardMode}
+                                    title={cardMode ? "Switch to list mode" : "Switch to showing 2+ cards per row"}
+                                    style={{ cursor: "pointer" }}
+                                >
+                                    {cardMode ? <FaList /> : <FaTh />}
+                                </button>
+                            </li>
+                            <li>
+                                <button
+                                    className="btn btn-link"
+                                    onClick={() => this.setState({ showRules: true })}
+                                    title="Quickstart Rules & Tables"
+                                    style={{ cursor: "pointer" }}
+                                >
+                                    <FaBook />
+                                </button>
+                            </li>
+                            <li>
+                                <div 
+                                    className="room-code-inline" 
+                                    onClick={this.handleCopyRoomCode}
+                                    style={{ cursor: "pointer" }}
+                                    title="Klicken zum Kopieren"
+                                >
+                                    <span>Raumcode: <strong>{this.state.roomCode || this._manager?.roomCode || "—"}</strong></span>
+                                    {this.state.copyMessage && (
+                                        <span className="copy-feedback">{this.state.copyMessage}</span>
+                                    )}
+                                </div>
+                            </li>
+                            <li className="ms-auto d-flex align-items-center">
+                                <button
+                                    className="btn btn-sm btn-leave-game"
+                                    onClick={this.handleDisconnect}
+                                    style={{ 
+                                        background: "#c00",
+                                        borderColor: "#c00",
+                                        color: "#fff",
+                                    }}
+                                >
+                                    Spiel verlassen
+                                </button>
+                            </li>
+                        </ul>
+                    </header>
+                )}
+
+                {!isInGame ? (
+                    <MultiplayerLobby
+                        appGlobals={this.props.appGlobals}
+                        manager={this._manager}
+                        error={this.state.error}
+                        onCreateRoom={this.handleCreateRoom}
+                        onJoinRoom={this.handleJoinRoom}
+                        onRejoin={this.handleRejoin}
+                        onDisconnect={this.handleDisconnect}
+                    />
+                ) : (
+                    <>
+                        <MultiplayerStatus
+                            manager={this._manager}
+                            players={this.state.players}
+                        />
+
+                        {/* Game board — all players' cards (local player first) */}
+                        {[...this.state.players].sort((a, b) => {
+                            const aIsLocal = a.peerId === this._manager?.localPeerId;
+                            const bIsLocal = b.peerId === this._manager?.localPeerId;
+                            if (aIsLocal && !bIsLocal) return -1;
+                            if (!aIsLocal && bIsLocal) return 1;
+                            return 0;
+                        }).map((player) => (
+                            <MultiplayerPlayerCards
+                                key={player.peerId}
+                                player={player}
+                                isLocalPlayer={player.peerId === this._manager?.localPeerId}
+                                appGlobals={this.props.appGlobals}
+                            />
+                        ))}
+                    </>
+                )}
+            </UIPage>
+        );
+    }
+
+}
+
+interface IMultiplayerProps {
+    appGlobals: IAppGlobals;
+}
+
+interface IMultiplayerState {
+    updated: boolean;
+    status: EMultiplayerStatus;
+    roomCode: string;
+    players: IMultiplayerPlayer[];
+    error: string;
+    showRules: boolean;
+    copyMessage: string;
+}

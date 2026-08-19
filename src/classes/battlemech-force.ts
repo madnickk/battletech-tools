@@ -6,6 +6,7 @@ export interface ICBTForceExport {
     groups: ICBTGroupExport[];
 	uuid: string;
 	lastUpdated: Date;
+    customName?: string;
 
     heatApplied: boolean;
     turn: number;
@@ -93,6 +94,7 @@ export class BattleMechForce {
             groups: [],
             uuid: this._uuid,
             lastUpdated: new Date(),
+            customName: this.customName,
             turn: this.turn,
             phase: this.phase,
             hideHelp: this.hideHelp,
@@ -177,6 +179,10 @@ export class BattleMechForce {
 
         if( importObj.lastUpdated ) {
             this._lastUpdated = new Date(importObj.lastUpdated);
+        }
+
+        if( importObj.customName ) {
+            this.customName = importObj.customName;
         }
 
     }

@@ -1,4 +1,4 @@
-import { FaDice, FaDownload, FaFileImport, FaPlusCircle, FaPrint, FaTrash } from "react-icons/fa";
+import { FaDice, FaDownload, FaFileImport, FaPlusCircle, FaPrint, FaTrash, FaUsers } from "react-icons/fa";
 import React from 'react';
 import { Link } from 'react-router-dom';
 import AlphaStrikeGroup, { IASGroupExport } from '../../../../classes/alpha-strike-group';
@@ -414,7 +414,7 @@ export default class AlphaStrikeRosterHome extends React.Component<IHomeProps, I
 
           {this.props.appGlobals.currentASForce && this.props.appGlobals.currentASForce.getTotalUnits() > 0 ? (
             <div className="row">
-              <div className="col-6">
+              <div className="col-4">
                 <Link
                   to={`${process.env.PUBLIC_URL}/alpha-strike/roster/play`}
                   className="btn btn-primary no-margin full-width"
@@ -424,7 +424,17 @@ export default class AlphaStrikeRosterHome extends React.Component<IHomeProps, I
                 </Link><br />
                 <br />
               </div>
-              <div className="col-6">
+              <div className="col-4">
+                <Link
+                  to={`${process.env.PUBLIC_URL}/multiplayer`}
+                  className="btn btn-primary no-margin full-width"
+                  title="Click here to start or join a Multiplayer game"
+                >
+                    <FaUsers />&nbsp;Multiplayer
+                </Link><br />
+                <br />
+              </div>
+              <div className="col-4">
                 <Link
                   to={`${process.env.PUBLIC_URL}/alpha-strike/roster/print`}
                   className="btn btn-primary no-margin full-width"

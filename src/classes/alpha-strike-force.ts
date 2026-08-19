@@ -7,6 +7,7 @@ export interface IASForceExport {
     groups: IASGroupExport[];
 	uuid: string;
 	lastUpdated: Date;
+    customName?: string;
 
     turn: number;
     phase: number;
@@ -162,6 +163,7 @@ export default class AlphaStrikeForce {
             groups: [],
             uuid: this._uuid,
             lastUpdated: new Date(),
+            customName: this.customName,
 
             turn: this.turn,
             phase: this.phase,
@@ -188,6 +190,10 @@ export default class AlphaStrikeForce {
 
         if( importObj.lastUpdated ) {
             this._lastUpdated = new Date(importObj.lastUpdated);
+        }
+
+        if( importObj.customName ) {
+            this.customName = importObj.customName;
         }
 
     }

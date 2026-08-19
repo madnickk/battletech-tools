@@ -11,6 +11,7 @@ export interface IASGroupExport {
 	location?: string;
 	formationBonus:string;
 	groupLabel: string;
+	customName?: string;
 }
 
 export default class AlphaStrikeGroup {

@@ -131,6 +131,14 @@ export default class TopMenu extends React.Component<ITopMenuProps, ITopMenuStat
 
     menuStructure.push(
         {
+            label: "Multiplayer",
+            url: "/multiplayer",
+            tag: "multiplayer",
+        },
+    );
+
+    menuStructure.push(
+        {
             label: "About",
             url: "/about",
             tag: "about",
