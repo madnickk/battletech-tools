@@ -107,7 +107,12 @@ export default class MultiplayerManager {
             : this._generateRoomCode();
         this._setStatus(EMultiplayerStatus.connecting);
 
-        this._peer = new Peer("btt-" + this._roomCode);
+        this._peer = new Peer("btt-" + this._roomCode, {
+            host: '0.peerjs.com',
+            port: 443,
+            path: '/',
+            secure: true,
+        });
 
         this._peer.on("open", (id) => {
             this._localPeerId = id;
@@ -130,11 +135,17 @@ export default class MultiplayerManager {
         });
 
         this._peer.on("error", (err) => {
-            console.error("Multiplayer PeerJS error:", err);
+            console.error("PeerJS Error Type:", err.type);
+            console.error("PeerJS Error Message:", err.message);
+            console.error("PeerJS Full Error:", err);
             this._setStatus(EMultiplayerStatus.error);
             this._callbacks?.onError(err.type === "unavailable-id"
                 ? "Raumcode ist bereits vergeben. Bitte wähle einen anderen."
                 : err.message);
+        });
+
+        this._peer.on("disconnected", () => {
+            console.warn("PeerJS: Disconnected from signaling server");
         });
     }
 
@@ -144,7 +155,12 @@ export default class MultiplayerManager {
         this._roomCode = roomCode;
         this._setStatus(EMultiplayerStatus.connecting);
 
-        this._peer = new Peer();
+        this._peer = new Peer({
+            host: '0.peerjs.com',
+            port: 443,
+            path: '/',
+            secure: true,
+        });
 
         this._peer.on("open", () => {
             this._localPeerId = this._peer!.id;
