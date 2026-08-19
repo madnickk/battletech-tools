@@ -646,36 +646,43 @@ body {
     margin: 0 .5rem .5rem .5rem;
   }
 
-  .btn-primary {
-    background-color: $primaryBG;
-    border-color: $primaryBG;
-    color: $primaryTextColor;
+  // Button Mixin for consistent styling
+  @mixin btn-variant($bg, $bg-hover, $text, $disabled-bg, $disabled-border) {
+    background-color: $bg;
+    border-color: $bg;
+    color: $text;
     > svg {
-      stroke: $primaryTextColor !important;
-      color: $primaryTextColor !important;
-      fill: $primaryTextColor !important;
+      stroke: $text !important;
+      color: $text !important;
+      fill: $text !important;
     }
-    &:active {
-      background-color: $primaryBG !important;
-      border-color: $primaryBG !important;
-      color: $primaryTextColor !important;
-    }
-    &:focus {
-      background-color: $primaryBG !important;
-      border-color: $primaryBG !important;
-      color: $primaryTextColor !important;
+    &:active, &:focus {
+      background-color: $bg !important;
+      border-color: $bg !important;
+      color: $text !important;
     }
     &:hover {
-      background-color: $primaryBGHover;
-      border-color: $primaryBGHover;
-      color: $primaryTextColor;
+      background-color: $bg-hover;
+      border-color: $bg-hover;
+      color: $text;
     }
     &:disabled {
-      background-color: #222;
-      border-color: #000;
+      background-color: $disabled-bg;
+      border-color: $disabled-border;
       color: $disabledTextColor;
     }
+  }
 
+  .btn-primary {
+    @include btn-variant($primaryBG, $primaryBGHover, $primaryTextColor, $textSectionBG, $colorBlack);
+  }
+
+  .btn-secondary {
+    @include btn-variant($secondaryBG, $secondaryBGHover, $primaryTextColor, $textSectionBG, $colorBlack);
+  }
+
+  .btn-phase-active {
+    @include btn-variant($phaseActiveBG, $phaseActiveBGHover, $primaryTextColor, $phaseActiveDisabledBG, $phaseActiveDisabledBorder);
   }
   .btn-sm {
     > svg {
@@ -690,66 +697,6 @@ body {
     }
   }
 
-  .btn-secondary {
-    background-color: $secondaryBG;
-    border-color: $secondaryBG;
-    color: $primaryTextColor;
-    > svg {
-      stroke: $primaryTextColor !important;
-      color: $primaryTextColor !important;
-      fill: $primaryTextColor !important;
-    }
-    &:active {
-      background-color: $secondaryBG !important;
-      border-color: $secondaryBG !important;
-      color: $primaryTextColor !important;
-    }
-    &:focus {
-      background-color: $secondaryBG !important;
-      border-color: $secondaryBG !important;
-      color: $primaryTextColor !important;
-    }
-    &:hover {
-      background-color: $secondaryBGHover;
-      border-color: $secondaryBGHover;
-      color: $primaryTextColor;
-    }
-    &:disabled {
-      background-color: #222;
-      border-color: #000;
-      color: $disabledTextColor;
-    }
-  }
-  .btn-phase-active {
-    background-color: #0000AA;
-    border-color: #0000AA;
-    color: $primaryTextColor;
-    > svg {
-      stroke: $primaryTextColor !important;
-      color: $primaryTextColor !important;
-      fill: $primaryTextColor !important;
-    }
-    &:active {
-      background-color: #0000AA !important;
-      border-color: #0000AA !important;
-      color: $primaryTextColor !important;
-    }
-    &:focus {
-      background-color: #0000AA !important;
-      border-color: #0000AA !important;
-      color: $primaryTextColor !important;
-    }
-    &:hover {
-      background-color: #0000CC;
-      border-color: #0000CC;
-      color: $primaryTextColor;
-    }
-    &:disabled {
-      background-color: #224;
-      border-color: #004;
-      color: $disabledTextColor;
-    }
-  }
   .no-margins {
     margin: 0 !important;
   }

@@ -24,6 +24,7 @@ $primaryBG: #dfab2d;
 $primaryBGHover: #b48a25;
 $primaryTextColor: #fff;
 $colorWhite: #fff;
+$colorBlack: #000;
 $desaturatedPrimaryBG: #666;
 $desaturatedPrimaryBGHover: #999;
 $desaturatedPrimaryTextColor: #fff;
@@ -35,7 +36,6 @@ $retroPrimaryTextColor: #000;
 $disabledTextColor: #999;
 
 $darkenedBG: rgba( 0, 0, 0, .25);
-$darkenedGreenBG: rgba( 0, 66, 0, .25);
 
 $secondaryBG: #725616;
 $secondaryBGHover: #88671c;
@@ -43,11 +43,9 @@ $secondaryTextColor: #333;
 
 $desaturatedSecondaryBG: #444;
 $desaturatedSecondaryBGHover: #666;
-$desaturatedSecondaryTextColor: #fff;
 
 $retroSecondaryBG: #060;
 $retroSecondaryBGHover: #080;
-$retroSecondaryTextColor: #fff;
 
 $textSectionBG: #222;
 $textSectionFG: #fff;
@@ -59,3 +57,15 @@ $colorBrightRed: #f00;
 $colorBrightOrange: rgb(255, 174, 0);
 $colorBlue: #00e;
 $colorGreen: #090;
+
+// Additional variables for UI consistency
+$hoverLighten: #2a2a2a;
+$phaseActiveBG: #0000AA;
+$phaseActiveBGHover: #0000CC;
+$phaseActiveDisabledBG: #224;
+$phaseActiveDisabledBorder: #004;
+$tableRowAlt: #444;
+$currentFocusBG: #555;
+$subtleBlackAlpha: rgba(0, 0, 0, 0.4);
+$subtleWhiteAlpha08: rgba(255, 255, 255, 0.08);
+$subtleWhiteAlpha15: rgba(255, 255, 255, 0.15);
